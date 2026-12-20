@@ -1,7 +1,11 @@
 import { createZip } from "./zip-builder.js";
 
 function csvCell(val) {
-  const s = String(val ?? "");
+  let s = String(val ?? "");
+  const isPureNegativeNumber = /^-\d+(?:\.\d+)?$/.test(s.trim());
+  if (!isPureNegativeNumber && /^[=+\-@\t\r]/.test(s)) {
+    s = `'${s}`;
+  }
   if (/[",\n\r]/.test(s)) {
     return `"${s.replace(/"/g, '""')}"`;
   }
@@ -114,17 +118,44 @@ export function buildExpensesXlsx(records) {
   });
 
   if (records.length > 0) {
-    const sumRow = records.length + 2;
     const lastDataRow = records.length + 1;
-    rowsXml.push(
-      `<row r="${sumRow}">` +
-        strCell(`A${sumRow}`, "TOTAL", 3) +
-        strCell(`B${sumRow}`, `${records.length} invoices`, 3) +
-        formulaCell(`E${sumRow}`, `SUM(E2:E${lastDataRow})`, 4) +
-        formulaCell(`F${sumRow}`, `SUM(F2:F${lastDataRow})`, 4) +
-        formulaCell(`G${sumRow}`, `SUM(G2:G${lastDataRow})`, 4) +
-      `</row>`
-    );
+    const uniqueCount = records.filter((r) => !r.isDuplicate).length;
+    const currencies = [...new Set(records.map((r) => String(r.currency || "").trim().toUpperCase()).filter(Boolean))];
+
+    if (currencies.length > 1) {
+      let currentRow = records.length + 2;
+      for (const cur of currencies) {
+        rowsXml.push(
+          `<row r="${currentRow}">` +
+            strCell(`A${currentRow}`, `SUBTOTAL (${cur})`, 3) +
+            strCell(`B${currentRow}`, `Unique ${cur} invoices`, 3) +
+            strCell(`D${currentRow}`, cur, 3) +
+            formulaCell(`E${currentRow}`, `SUMIFS(E2:E${lastDataRow},H2:H${lastDataRow},"UNIQUE",D2:D${lastDataRow},"${cur}")`, 4) +
+            formulaCell(`F${currentRow}`, `SUMIFS(F2:F${lastDataRow},H2:H${lastDataRow},"UNIQUE",D2:D${lastDataRow},"${cur}")`, 4) +
+            formulaCell(`G${currentRow}`, `SUMIFS(G2:G${lastDataRow},H2:H${lastDataRow},"UNIQUE",D2:D${lastDataRow},"${cur}")`, 4) +
+          `</row>`
+        );
+        currentRow++;
+      }
+      rowsXml.push(
+        `<row r="${currentRow}">` +
+          strCell(`A${currentRow}`, "MIXED CURRENCIES", 3) +
+          strCell(`B${currentRow}`, `Excluded ${records.length - uniqueCount} duplicate(s); currencies (${currencies.join(", ")}) are not summed together`, 3) +
+        `</row>`
+      );
+    } else {
+      const sumRow = records.length + 2;
+      rowsXml.push(
+        `<row r="${sumRow}">` +
+          strCell(`A${sumRow}`, "TOTAL (UNIQUE)", 3) +
+          strCell(`B${sumRow}`, `${uniqueCount} unique / ${records.length} total`, 3) +
+          strCell(`D${sumRow}`, currencies[0] || "", 3) +
+          formulaCell(`E${sumRow}`, `SUMIF(H2:H${lastDataRow},"UNIQUE",E2:E${lastDataRow})`, 4) +
+          formulaCell(`F${sumRow}`, `SUMIF(H2:H${lastDataRow},"UNIQUE",F2:F${lastDataRow})`, 4) +
+          formulaCell(`G${sumRow}`, `SUMIF(H2:H${lastDataRow},"UNIQUE",G2:G${lastDataRow})`, 4) +
+        `</row>`
+      );
+    }
   }
 
   const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

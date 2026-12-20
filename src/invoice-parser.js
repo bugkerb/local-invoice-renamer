@@ -215,18 +215,33 @@ function parseMoneyAmount(str) {
 }
 
 function findAmountOnLines(lines, labelRegex, excludeRegex = null) {
-  const amountToken = /(?:USD|THB|EUR|GBP|SGD|AUD|CAD|JPY|[$฿€£¥])?\s*([0-9]{1,3}(?:[.,][0-9]{3})*(?:[.,][0-9]{2})|[0-9]+(?:[.,][0-9]{2}))/gi;
+  const amountToken = /(?:(?:USD|THB|EUR|GBP|SGD|AUD|CAD|JPY|[$฿€£¥])\s*([0-9]{1,3}(?:[.,][0-9]{3})*(?:[.,][0-9]{2})?|[0-9]+(?:[.,][0-9]{2})?)|([0-9]{1,3}(?:[.,][0-9]{3})*[.,][0-9]{2}|[0-9]+[.,][0-9]{2}))(?![0-9])/gi;
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i];
     if (excludeRegex && excludeRegex.test(line)) continue;
     if (!labelRegex.test(line)) continue;
-    const matches = [...line.matchAll(amountToken)];
+    const matches = [...line.matchAll(amountToken)].filter((m) => {
+      const end = m.index + m[0].length;
+      return !/^\s*%/.test(line.slice(end));
+    });
     if (matches.length > 0) {
-      const parsed = parseMoneyAmount(matches[matches.length - 1][1]);
+      const last = matches[matches.length - 1];
+      const parsed = parseMoneyAmount(last[1] || last[2]);
       if (parsed !== null) return parsed;
     }
   }
   return "";
+}
+
+export function hasMathMismatch(subtotal, tax, total) {
+  if (subtotal === "" || subtotal == null || tax === "" || tax == null || total === "" || total == null) {
+    return false;
+  }
+  const s = Number(subtotal);
+  const tx = Number(tax);
+  const tot = Number(total);
+  if (!Number.isFinite(s) || !Number.isFinite(tx) || !Number.isFinite(tot)) return false;
+  return Math.abs(s + tx - tot) > 0.02;
 }
 
 export function extractInvoiceFields(rawText, fallbackFilename = "") {
@@ -259,6 +274,7 @@ export function extractInvoiceFields(rawText, fallbackFilename = "") {
   if (total) hits++;
 
   const confidence = hits >= 4 ? "high" : hits >= 2 ? "medium" : "low";
+  const mathMismatch = hasMathMismatch(subtotal, tax, total);
 
   return {
     date,
@@ -268,6 +284,7 @@ export function extractInvoiceFields(rawText, fallbackFilename = "") {
     subtotal,
     tax,
     total,
+    mathMismatch,
     confidence
   };
 }
@@ -329,8 +346,8 @@ export function detectDuplicates(records) {
   const duplicates = [];
 
   const enriched = records.map((rec, index) => {
-    const vendorKey = String(rec.vendor || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
-    const invKey = String(rec.invoiceNo || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    const vendorKey = String(rec.vendor || "").trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+    const invKey = String(rec.invoiceNo || "").trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
     const compKey = `${rec.date || ""}|${vendorKey}|${rec.total || ""}`;
 
     let duplicateOf = null;
