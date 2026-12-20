@@ -3,7 +3,7 @@
 **100% Client-Side Batch PDF Invoice Auto-Renamer & Expense Exporter — 0 Bytes Uploaded.**
 
 - **Live Interactive App (Free up to 5 PDFs/batch):** https://local-invoice-renamer.pages.dev
-- **Pro Lifetime Unlock ($24 one-time — no monthly fees):** https://bugkerb.gumroad.com/
+- **Pro Lifetime Unlock ($24 one-time — no monthly fees):** https://bugkerb.gumroad.com/l/local-invoice-renamer-pro (Direct Checkout: https://gumroad.com/checkout?product=ebigjp&quantity=1)
 
 ## Why Local-First Instead of Cloud Invoice Renamers?
 
