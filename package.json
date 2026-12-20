@@ -1,0 +1,19 @@
+{
+  "name": "local-invoice-renamer",
+  "version": "1.0.0",
+  "description": "100% offline client-side batch PDF invoice auto-renamer and CSV expense exporter",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": [
+    "pdf",
+    "invoice",
+    "batch-rename",
+    "bookkeeping",
+    "offline-first",
+    "privacy",
+    "expense-tracker"
+  ]
+}
